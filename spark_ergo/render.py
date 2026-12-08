@@ -8,7 +8,8 @@ from typing import Any
 
 EXL3_308_PROFILE = "tp4-ring-exl3-308"
 EXL3_MIA_PROFILE = "tp4-ring-exl3-250"
-EXL3_RING_PROFILES = (EXL3_308_PROFILE, EXL3_MIA_PROFILE)
+EXL3_HERMES_PROFILE = "tp4-hermes-exl3-250"
+EXL3_RING_PROFILES = (EXL3_308_PROFILE, EXL3_MIA_PROFILE, EXL3_HERMES_PROFILE)
 KV_ROLES = ("kv_producer", "kv_consumer", "kv_both")
 
 
@@ -55,12 +56,19 @@ def build_vllm_serve_args(
         spec_cfg["kv_cache_dtype"] = "bfloat16"
     if "dspark_draft_topk" in prof:
         spec_cfg["dspark_draft_topk"] = prof["dspark_draft_topk"]
+    served_names = prof.get("served_model_names")
+    if isinstance(served_names, str):
+        served_names_list = [served_names]
+    elif isinstance(served_names, list) and served_names:
+        served_names_list = [str(n) for n in served_names]
+    else:
+        served_names_list = [f"amazon-ergo-{profile_name}"]
     args: list[str] = [] if is_exl3 else ["vllm", "serve"]
     args.extend(
         [
             model_path,
             "--served-model-name",
-            f"amazon-ergo-{profile_name}",
+            *served_names_list,
             "--tensor-parallel-size",
             str(prof["tp_size"]),
         ]
@@ -113,12 +121,14 @@ def build_vllm_serve_args(
     if "kv_transfer_config" in prof:
         args.extend(["--kv-transfer-config", kv_transfer_config_json(prof["kv_transfer_config"])])
     if is_exl3:
+        cudagraph_sizes = prof.get("decode_cudagraph_capture_request_sizes", [1, 2, 4, 8])
+        gpu_mem_util = str(prof.get("gpu_memory_utilization", "0.85"))
         args.extend(
             [
                 "--max-num-batched-tokens",
                 str(prof.get("max_num_batched_tokens", 1024)),
                 "--gpu-memory-utilization",
-                "0.85",
+                gpu_mem_util,
                 "--no-enable-flashinfer-autotune",
                 "--attention-config",
                 json.dumps({"backend": "TRITON_ATTN"}, separators=(",", ":")),
@@ -129,7 +139,7 @@ def build_vllm_serve_args(
                     {
                         "mode": 0,
                         "cudagraph_mode": "FULL_DECODE_ONLY",
-                        "decode_cudagraph_capture_request_sizes": [1, 2, 4, 8],
+                        "decode_cudagraph_capture_request_sizes": cudagraph_sizes,
                     },
                     separators=(",", ":"),
                 ),
@@ -144,7 +154,8 @@ def build_vllm_serve_args(
             ]
         )
     if rank == 0:
-        args.extend(["--host", "0.0.0.0", "--port", "8000"])
+        port = str(prof.get("port", 8000))
+        args.extend(["--host", "0.0.0.0", "--port", port])
     else:
         args.append("--headless")
     stream = prof.get("expert_streaming", {})

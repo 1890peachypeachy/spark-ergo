@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "ssh_user": "spark",
+  "management_ifname": "enp1s0f1np1",
+  "topology": "ring4",
+  "nodes": [
+    {
+      "name": "spark3",
+      "rank": 0,
+      "ssh_host": "spark3",
+      "ssh_user": "spark3",
+      "management_ip": "10.73.0.3",
+      "head": true,
+      "roce_peer_hcas": {
+        "1": ["rocep1s0f1", "roceP2p1s0f1"],
+        "3": ["rocep1s0f1", "roceP2p1s0f1"]
+      },
+      "roce_subnets": {
+        "rocep1s0f1": "10.73.0.0/24",
+        "roceP2p1s0f1": "10.74.0.0/24"
+      }
+    },
+    {
+      "name": "spark1",
+      "rank": 1,
+      "ssh_host": "spark1",
+      "ssh_user": "spark",
+      "management_ip": "10.73.0.1",
+      "head": false,
+      "roce_peer_hcas": {
+        "2": ["rocep1s0f1", "roceP2p1s0f1"],
+        "0": ["rocep1s0f1", "roceP2p1s0f1"]
+      },
+      "roce_subnets": {
+        "rocep1s0f1": "10.73.0.0/24",
+        "roceP2p1s0f1": "10.74.0.0/24"
+      }
+    },
+    {
+      "name": "spark2",
+      "rank": 2,
+      "ssh_host": "spark2",
+      "ssh_user": "spark2",
+      "management_ip": "10.73.0.2",
+      "head": false,
+      "roce_peer_hcas": {
+        "3": ["rocep1s0f1", "roceP2p1s0f1"],
+        "1": ["rocep1s0f1", "roceP2p1s0f1"]
+      },
+      "roce_subnets": {
+        "rocep1s0f1": "10.73.0.0/24",
+        "roceP2p1s0f1": "10.74.0.0/24"
+      }
+    },
+    {
+      "name": "spark4",
+      "rank": 3,
+      "ssh_host": "spark4",
+      "ssh_user": "spark4",
+      "management_ip": "10.73.0.4",
+      "head": false,
+      "roce_peer_hcas": {
+        "0": ["rocep1s0f1", "roceP2p1s0f1"],
+        "2": ["rocep1s0f1", "roceP2p1s0f1"]
+      },
+      "roce_subnets": {
+        "rocep1s0f1": "10.73.0.0/24",
+        "roceP2p1s0f1": "10.74.0.0/24"
+      }
+    }
+  ]
+}
