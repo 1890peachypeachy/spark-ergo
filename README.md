@@ -20,9 +20,9 @@ Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](
 |---|---|---|---|
 | **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs `1,2,4,8`, eager `9..16` via MoE v4 `MAX_ROWS=128`) | Handles 5–8+ concurrent agent + subagent streams without queueing |
 | **Context Window** | `131,072` (128K) | **`262,144`** (262K native, no YaRN) | Supports long multi-turn agentic coding sessions |
-| **FP8 KV Pool / Rank** | `8 GiB` (`~226K` slots, 4× 256K) | **`12 GiB`** (`~339K` slots, **6× 256K**) | +50% warm prefix-cache & concurrent session retention inside the 112 GiB cap |
-| **Chunked Prefill Batch** | `8192` | **`4096`** | Stays L2-resident on GB10 and halves decode-stall latency during concurrent agent prefills |
-| **RoCE Fabric** | Switchless 4-port ring (`enP7s7` mgmt) | **Switched dual-rail 200G lossless RoCE** (`rocep1s0f1` + `roceP2p1s0f1`, `TC=106`, `SL=3`, `4` ch) | Matches switched dual-HCA PFC/ECN QoS clusters (`10.73.0.0/24` + `10.74.0.0/24`) |
+| **FP8 KV Pool / Rank** | `8 GiB` (`~226K` slots, 4× 256K) | **`10 GiB`** (`283,392` slots, +25% vs upstream) | Extra warm multi-agent cache capacity while keeping `3.4–4.6 GiB` host RAM free after 8192-batch prefill high-water mark |
+| **Chunked Prefill Batch** | `8192` | **`8192`** (`2×4096` Stage C RDMA overlap) | Delivers `1,706–2,058 tok/s` cold prefill across `6.5K–60K` without speculative-decoding slot starvation |
+| **Switched 200G Lossless RoCE QoS** | Switchless 4-port ring (`TC=0`, `SL=0`) | **`SPARKNET_ROCE_TRAFFIC_CLASS=106` + `prefill_rdma_ring.cu` `TC=106` / `SL=3`** (`rocep1s0f1` + `roceP2p1s0f1`) | Fixes `TC=0` best-effort queue packet drops on switched dual-rail PFC/ECN RoCE fabrics (`0` drops / `0` retransmits verified across all 8 ports) |
 | **Port & Model Aliases** | Hardcoded `:8000`, single name | Configurable `port` (`8888`) & multi-alias `served_model_names` | Drop-in OpenAI endpoint compatibility for multi-client agent fleets |
 
 ### Quick Start (`tp4-hermes-exl3-250`)
