@@ -388,7 +388,7 @@
       "enable_prefix_caching": true,
       "disable_hybrid_kv_cache_manager": true,
       "max_num_batched_tokens": 4096,
-      "decode_cudagraph_capture_request_sizes": [1, 2, 4, 8, 16],
+      "decode_cudagraph_capture_request_sizes": [1, 2, 4, 8],
       "num_speculative_tokens": 7,
       "dspark_draft_topk": 4096,
       "override_generation_config": {

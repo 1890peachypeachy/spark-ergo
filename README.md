@@ -18,7 +18,7 @@ Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](
 
 | Setting | Upstream `tp4-ring-exl3-250` | This Recipe (`tp4-hermes-exl3-250`) | Why |
 |---|---|---|---|
-| **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs **`1,2,4,8,16`**) | Handles 5–8+ concurrent agent + subagent streams without queueing |
+| **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs `1,2,4,8`, eager `9..16` via MoE v4 `MAX_ROWS=128`) | Handles 5–8+ concurrent agent + subagent streams without queueing |
 | **Context Window** | `131,072` (128K) | **`262,144`** (262K native, no YaRN) | Supports long multi-turn agentic coding sessions |
 | **FP8 KV Pool / Rank** | `8 GiB` (`~226K` slots, 4× 256K) | **`12 GiB`** (`~339K` slots, **6× 256K**) | +50% warm prefix-cache & concurrent session retention inside the 112 GiB cap |
 | **Chunked Prefill Batch** | `8192` | **`4096`** | Stays L2-resident on GB10 and halves decode-stall latency during concurrent agent prefills |

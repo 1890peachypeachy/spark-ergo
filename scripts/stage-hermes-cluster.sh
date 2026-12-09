@@ -47,7 +47,7 @@ for entry in "${NODES[@]}"; do
   h="${entry%%:*}"
   r="${entry##*:}"
   echo "  sharding rank ${r} on ${h} (${SRC_MODEL} -> ${SHARD_DIR}/rank-${r})..."
-  ssh "$h" "mkdir -p '${SHARD_DIR}/rank-${r}' && if [ ! -f '${SHARD_DIR}/rank-${r}/spark_ergo_tp_shard.json' ]; then docker run --rm -v /var/tmp/models:/var/tmp/models:ro -v /var/tmp/ergo-vllm:/var/tmp/ergo-vllm:rw -v ~/recipe-db/spark-ergo:/opt/spark-ergo:ro --entrypoint python3 '${IMAGE}' /opt/spark-ergo/scripts/shard_ergo_tp4.py --src '${SRC_MODEL}' --dst '${SHARD_DIR}/rank-${r}' --rank ${r} --tp-size 4; fi" &
+  ssh "$h" "export PATH=\"\$HOME/.local/bin:/usr/local/bin:\$PATH\"; mkdir -p '${SHARD_DIR}/rank-${r}' && if [ ! -f '${SHARD_DIR}/rank-${r}/spark_ergo_tp_shard.json' ]; then docker run --rm -v /var/tmp/models:/var/tmp/models:ro -v /var/tmp/ergo-vllm:/var/tmp/ergo-vllm:rw -v ~/recipe-db/spark-ergo:/opt/spark-ergo:ro --entrypoint python3 '${IMAGE}' /opt/spark-ergo/scripts/shard_ergo_tp4.py --src '${SRC_MODEL}' --dst '${SHARD_DIR}/rank-${r}' --rank ${r} --tp-size 4; fi && if [ ! -f '${SHARD_DIR}/rank-${r}/tokenizer.model' ]; then hf download Amazon-FMR/Ergo tokenizer.model --local-dir '${SHARD_DIR}/rank-${r}'; fi" &
 done
 wait
 
