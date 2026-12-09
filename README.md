@@ -1,4 +1,48 @@
-# spark-ergo
+# spark-ergo (Hermes Multi-Agent & Switched 200G RoCE Recipe)
+
+> **Upstream Credit & Attribution:** This repository is a tuned fork of [**`mjjjjaazing/spark-ergo`**](https://github.com/mjjjjaazing/spark-ergo), which engineered the entire vLLM + EXL3 + SM121 CUDA/Triton kernel stack, zero-SM RDMA prefill ring, and M20 prefill/decode optimizations for Amazon Ergo 1.1T on 4× NVIDIA DGX Spark.
+>
+> All core model, quantization, kernel, and networking credit belongs to the upstream authors and community:
+> - **Serving stack & SM121 kernels:** [`mjjjjaazing/spark-ergo`](https://github.com/mjjjjaazing/spark-ergo)
+> - **Base model & drafter:** [`Amazon-FMR/Ergo`](https://huggingface.co/Amazon-FMR/Ergo) & [`Amazon-FMR/Ergo-dspark`](https://huggingface.co/Amazon-FMR/Ergo-dspark)
+> - **2.50 bpw EXL3 weights:** [`Mia-AiLab/Ergo-1.1T-EXL3-4x-DGX-Sparks`](https://huggingface.co/Mia-AiLab/Ergo-1.1T-EXL3-4x-DGX-Sparks)
+> - **4-bit EXL3 DSpark drafter:** [`HawkBearPig/Ergo-dspark-EXL3-4bit`](https://huggingface.co/HawkBearPig/Ergo-dspark-EXL3-4bit)
+> - **SM121 EXL3 CUDA extension:** [`vcruz305/exllamav3`](https://github.com/vcruz305/exllamav3)
+> - **RoCE one-shot collectives (`sparknet`):** [`christopherowen/dgx-spark-networking`](https://github.com/christopherowen/dgx-spark-networking)
+
+---
+
+## What This Fork Tunes (`tp4-hermes-exl3-250`)
+
+Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](config/cluster.json) adapts `spark-ergo` for **multi-agent coding/tool-calling workloads (e.g., Hermes)** running on a **switched dual-rail 200 GbE lossless RoCE** 4× DGX Spark cluster:
+
+| Setting | Upstream `tp4-ring-exl3-250` | This Recipe (`tp4-hermes-exl3-250`) | Why |
+|---|---|---|---|
+| **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs **`1,2,4,8,16`**) | Handles 5–8+ concurrent agent + subagent streams without queueing |
+| **Context Window** | `131,072` (128K) | **`262,144`** (262K native, no YaRN) | Supports long multi-turn agentic coding sessions |
+| **FP8 KV Pool / Rank** | `8 GiB` (`~226K` slots, 4× 256K) | **`12 GiB`** (`~339K` slots, **6× 256K**) | +50% warm prefix-cache & concurrent session retention inside the 112 GiB cap |
+| **Chunked Prefill Batch** | `8192` | **`4096`** | Stays L2-resident on GB10 and halves decode-stall latency during concurrent agent prefills |
+| **RoCE Fabric** | Switchless 4-port ring (`enP7s7` mgmt) | **Switched dual-rail 200G lossless RoCE** (`rocep1s0f1` + `roceP2p1s0f1`, `TC=106`, `SL=3`, `4` ch) | Matches switched dual-HCA PFC/ECN QoS clusters (`10.73.0.0/24` + `10.74.0.0/24`) |
+| **Port & Model Aliases** | Hardcoded `:8000`, single name | Configurable `port` (`8888`) & multi-alias `served_model_names` | Drop-in OpenAI endpoint compatibility for multi-client agent fleets |
+
+### Quick Start (`tp4-hermes-exl3-250`)
+
+1. **Adapt node IPs / SSH hosts** in [`config/nodes.hermes-4x-spark.json`](config/nodes.hermes-4x-spark.json) (and update `served_model_names` / `port` in [`config/cluster.json`](config/cluster.json) if desired).
+2. **Stage the cluster** (builds `spark-ergo-exl3:dev`, downloads `HawkBearPig/Ergo-dspark-EXL3-4bit`, and shards Mia 2.50 bpw EXL3 per TP rank):
+   ```bash
+   ./scripts/stage-hermes-cluster.sh
+   ```
+3. **Launch workers (ranks 3, 2, 1) first, then head (rank 0)**:
+   ```bash
+   ./scripts/launch-hermes-tp4.sh 3   # on rank-3 node
+   ./scripts/launch-hermes-tp4.sh 2   # on rank-2 node
+   ./scripts/launch-hermes-tp4.sh 1   # on rank-1 node
+   ./scripts/launch-hermes-tp4.sh 0   # on rank-0 head node
+   ```
+
+---
+
+## Upstream `spark-ergo` Documentation
 
 High-throughput vLLM + EXL3 serving stack for **Amazon Ergo (1.1T MoE, 55B active)** on **4× NVIDIA DGX Spark (GB10 / `sm_121a`)** over switchless dual-ConnectX-7 200 GbE RoCE (`ring4`).
 
