@@ -403,6 +403,19 @@ static int connect_ep(rr_ctx *c, rr_ep_t *e, const rr_blob_ep_t *pe) {
     memcpy(rtr.ah_attr.grh.dgid.raw, pe->gid, 16);
     rtr.ah_attr.grh.sgid_index = (uint8_t)e->gid_index;
     rtr.ah_attr.grh.hop_limit = 64;
+    const char *tc_env = getenv("SPARK_ERGO_RDMA_TC");
+    if (!tc_env || !*tc_env) tc_env = getenv("SPARKNET_ROCE_TRAFFIC_CLASS");
+    if (!tc_env || !*tc_env) tc_env = getenv("NCCL_IB_TC");
+    if (tc_env && *tc_env) {
+        int tc = atoi(tc_env);
+        if (tc >= 0 && tc <= 255) rtr.ah_attr.grh.traffic_class = (uint8_t)tc;
+    }
+    const char *sl_env = getenv("SPARK_ERGO_RDMA_SL");
+    if (!sl_env || !*sl_env) sl_env = getenv("NCCL_IB_SL");
+    if (sl_env && *sl_env) {
+        int sl = atoi(sl_env);
+        if (sl >= 0 && sl <= 15) rtr.ah_attr.sl = (uint8_t)sl;
+    }
     int rc = ibv_modify_qp(e->qp, &rtr, IBV_QP_STATE | IBV_QP_AV | IBV_QP_PATH_MTU | IBV_QP_DEST_QPN |
                                             IBV_QP_RQ_PSN | IBV_QP_MAX_DEST_RD_ATOMIC | IBV_QP_MIN_RNR_TIMER);
     if (rc != 0) return set_err(c, "ibv_modify_qp(%s, RTR): %s", e->name, strerror(rc)), -1;
