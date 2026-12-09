@@ -13,8 +13,8 @@ set -euo pipefail
 
 REPO_URL="${SPARK_ERGO_REPO_URL:-https://github.com/1890peachypeachy/spark-ergo.git}"
 SRC_MODEL="${ERGO_SRC_MODEL:-/var/tmp/models/hf-ergo/Ergo-1.1T-EXL3}"
-SHARD_DIR="${ERGO_SHARD_DIR:-/var/tmp/models/ergo-exl3-2.50bpw-tp4}"
-DRAFTER_DIR="${ERGO_DRAFTER_DIR:-/var/tmp/models/ergo-dspark-exl3-4bit}"
+SHARD_DIR="${ERGO_SHARD_DIR:-/var/tmp/ergo-vllm/shards}"
+DRAFTER_DIR="${ERGO_DRAFTER_DIR:-/var/tmp/ergo-vllm/dspark-exl3-4bit}"
 IMAGE="${SPARK_ERGO_IMAGE:-spark-ergo-exl3:dev}"
 
 # Node -> TP rank mapping (matches config/nodes.hermes-4x-spark.json)
@@ -35,10 +35,10 @@ for entry in "${NODES[@]}"; do
 done
 wait
 
-echo "=== [3/4] Downloading HawkBearPig/Ergo-dspark-EXL3-4bit (1.77 GiB) on all 4 Sparks ==="
+echo "=== [3/4] Staging HawkBearPig/Ergo-dspark-EXL3-4bit (1.77 GiB) on local NVMe of all 4 Sparks ==="
 for entry in "${NODES[@]}"; do
   h="${entry%%:*}"
-  ssh "$h" "mkdir -p '${DRAFTER_DIR}' && if [ ! -f '${DRAFTER_DIR}/config.json' ]; then hf download HawkBearPig/Ergo-dspark-EXL3-4bit --local-dir '${DRAFTER_DIR}' || huggingface-cli download HawkBearPig/Ergo-dspark-EXL3-4bit --local-dir '${DRAFTER_DIR}'; fi" &
+  ssh "$h" "export PATH=\"\$HOME/.local/bin:/usr/local/bin:\$PATH\"; mkdir -p '${DRAFTER_DIR}' && if [ ! -f '${DRAFTER_DIR}/config.json' ]; then if [ -f /var/tmp/models/ergo-dspark-exl3-4bit/config.json ]; then cp -a /var/tmp/models/ergo-dspark-exl3-4bit/. '${DRAFTER_DIR}/'; else hf download HawkBearPig/Ergo-dspark-EXL3-4bit --local-dir '${DRAFTER_DIR}'; fi; fi" &
 done
 wait
 
@@ -47,7 +47,7 @@ for entry in "${NODES[@]}"; do
   h="${entry%%:*}"
   r="${entry##*:}"
   echo "  sharding rank ${r} on ${h} (${SRC_MODEL} -> ${SHARD_DIR}/rank-${r})..."
-  ssh "$h" "if [ ! -f '${SHARD_DIR}/rank-${r}/spark_ergo_tp_shard.json' ]; then docker run --rm -v /var/tmp/models:/var/tmp/models:rw -v ~/recipe-db/spark-ergo:/opt/spark-ergo:ro --entrypoint python3 '${IMAGE}' /opt/spark-ergo/scripts/shard_ergo_tp4.py --src '${SRC_MODEL}' --dst '${SHARD_DIR}/rank-${r}' --rank ${r} --tp-size 4; fi" &
+  ssh "$h" "mkdir -p '${SHARD_DIR}/rank-${r}' && if [ ! -f '${SHARD_DIR}/rank-${r}/spark_ergo_tp_shard.json' ]; then docker run --rm -v /var/tmp/models:/var/tmp/models:ro -v /var/tmp/ergo-vllm:/var/tmp/ergo-vllm:rw -v ~/recipe-db/spark-ergo:/opt/spark-ergo:ro --entrypoint python3 '${IMAGE}' /opt/spark-ergo/scripts/shard_ergo_tp4.py --src '${SRC_MODEL}' --dst '${SHARD_DIR}/rank-${r}' --rank ${r} --tp-size 4; fi" &
 done
 wait
 
