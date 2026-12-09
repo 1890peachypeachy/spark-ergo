@@ -315,7 +315,15 @@ def render_rank_command(
         env["SPARK_ERGO_RESIDENT_EXPERT_FRACTION"] = str(stream["resident_expert_fraction"])
         env["SPARK_ERGO_EXPERT_LOADER"] = str(stream["loader"])
 
-    docker_run_args = host["docker_run_args"]
+    docker_run_args = list(host["docker_run_args"])
+    if "container_memory_gib" in prof:
+        mem_arg = f"{int(prof['container_memory_gib'])}g"
+        docker_run_args = [
+            f"--memory={mem_arg}" if arg.startswith("--memory=")
+            else f"--memory-swap={mem_arg}" if arg.startswith("--memory-swap=")
+            else arg
+            for arg in docker_run_args
+        ]
     if not prof.get("pin_container_cpus", True):
         docker_run_args = [arg for arg in docker_run_args if not arg.startswith("--cpuset-cpus=")]
     docker_cmd: list[str] = [

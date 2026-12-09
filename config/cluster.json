@@ -382,12 +382,13 @@
       "local_drafter": "/var/tmp/ergo-vllm/dspark-exl3-4bit",
       "served_model_names": ["GLM-5.3-Flash-EXL3", "ergo-1.1t", "Ergo-1.1T-EXL3"],
       "port": 8888,
+      "container_memory_gib": 114.0,
       "fp8_dense": true,
-      "kv_cache_memory_bytes": 12884901888,
+      "kv_cache_memory_bytes": 15032385536,
       "pin_container_cpus": false,
       "enable_prefix_caching": true,
       "disable_hybrid_kv_cache_manager": true,
-      "max_num_batched_tokens": 4096,
+      "max_num_batched_tokens": 8192,
       "decode_cudagraph_capture_request_sizes": [1, 2, 4, 8],
       "num_speculative_tokens": 7,
       "dspark_draft_topk": 4096,
@@ -504,11 +505,11 @@
         "loader": "direct"
       },
       "kv_cache_dtype": "fp8",
-      "kv_pool_gib_per_rank": 12.0,
+      "kv_pool_gib_per_rank": 14.0,
       "runtime_overhead_gib_per_rank": 5.5,
       "max_model_len": 262144,
       "max_num_seqs": 16,
-      "notes": "Hermes multi-agent tuned profile on 4x DGX Spark switched dual-rail 200G lossless RoCE (rocep1s0f1 + roceP2p1s0f1, TC=106, SL=3): Mia 2.50 bpw EXL3 + K=7 DSpark, 12 GiB/rank unified FP8 KV (~339K slots, 6x 256K), 262K native context, SEQS=16 (CUDA graphs 1..16), 4096 chunked prefill for low decode stall, port 8888, served aliases GLM-5.3-Flash-EXL3 + ergo-1.1t + Ergo-1.1T-EXL3."
+      "notes": "Hermes multi-agent v2 tuned profile on 4x DGX Spark switched dual-rail 200G lossless RoCE (rocep1s0f1 + roceP2p1s0f1, TC=106, SL=3): Mia 2.50 bpw EXL3 + K=7 DSpark, 14 GiB/rank unified FP8 KV (~396.7K slots, 7x 256K, +75% vs upstream), 262K native context, SEQS=16, 8192 chunked prefill (unlocks 2x4096 Stage C RDMA overlap + spec-decode slot headroom), port 8888, served aliases GLM-5.3-Flash-EXL3 + ergo-1.1t + Ergo-1.1T-EXL3."
     },
     "tp4-ring-exl3-250-4k": {
       "phase": "exl3-250-4k",
