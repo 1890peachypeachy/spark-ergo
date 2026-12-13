@@ -18,12 +18,12 @@ Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](
 
 | Setting | Upstream `tp4-ring-exl3-250` | This Recipe (`tp4-hermes-exl3-250`) | Why |
 |---|---|---|---|
-| **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs `1,2,4,8`, eager `9..16` via MoE v4 `MAX_ROWS=128`) | Handles 5–8+ concurrent agent + subagent streams without queueing |
+| **Max Concurrent Seqs** | `8` (CUDA graphs `1,2,4,8`) | **`16`** (CUDA graphs `1,2,4,8`, eager `9..16` via MoE v4 `MAX_ROWS=128`) | Scheduler limit, not a guarantee of queue-free service |
 | **Context Window** | `131,072` (128K) | **`262,144`** (262K native, no YaRN) | Supports long multi-turn agentic coding sessions |
-| **FP8 KV Pool / Rank** | `8 GiB` (`~226K` slots, 4× 256K) | **`10 GiB`** (`283,392` slots, +25% vs upstream) | Extra warm multi-agent cache capacity while keeping `3.4–4.6 GiB` host RAM free after 8192-batch prefill high-water mark |
-| **Chunked Prefill Batch** | `8192` | **`8192`** (`2×4096` Stage C RDMA overlap) | Delivers `1,706–2,058 tok/s` cold prefill across `6.5K–60K` without speculative-decoding slot starvation |
+| **FP8 KV Pool / Rank** | 8 GiB | **9.5 GiB** (10,200,547,328 bytes) | Leaves 512 MiB more room per rank than 10 GiB. The tested build reported 269,184 slots: one 262,144-token window, not 16 independent full windows. |
+| **Chunked Prefill Batch** | 8192 | **8192** | Two 4096-token microchunks; prefix caching stays on. No client-side prompt changes are included. |
 | **Switched 200G Lossless RoCE QoS** | Switchless 4-port ring (`TC=0`, `SL=0`) | **`SPARKNET_ROCE_TRAFFIC_CLASS=106` + `prefill_rdma_ring.cu` `TC=106` / `SL=3`** (`rocep1s0f1` + `roceP2p1s0f1`) | Fixes `TC=0` best-effort queue packet drops on switched dual-rail PFC/ECN RoCE fabrics (`0` drops / `0` retransmits verified across all 8 ports) |
-| **Port & Model Aliases** | Hardcoded `:8000`, single name | Configurable `port` (`8888`) & multi-alias `served_model_names` | Drop-in OpenAI endpoint compatibility for multi-client agent fleets |
+| **Port & Model Aliases** | Single name | Loopback :8888 by default; `ergo-1.1t` first | `GLM-5.3-Flash-EXL3` is a compatibility identifier for existing clients, not a second model. Migrate clients using the former `Ergo-1.1T-EXL3` alias to `ergo-1.1t`. |
 
 ### Quick Start (`tp4-hermes-exl3-250`)
 
@@ -32,13 +32,21 @@ Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](
    ```bash
    ./scripts/stage-hermes-cluster.sh
    ```
-3. **Launch workers (ranks 3, 2, 1) first, then head (rank 0)**:
+3. **Preflight before switching.** The launcher is per-rank, not a cluster manager. Have a single operator or external controller hold the fleet lock. Drain the current service (zero running and queued requests), stop its head and workers, then verify all four GPUs and service ports are clear. Never overlap engines. Use a verified, pre-staged local image on each node (`SPARK_ERGO_IMAGE`); the Hermes profile does not pull, download weights or automatically restart containers.
+4. **Preview on each node**, substituting its rank. The preview contains local configuration; keep it private. For remote access, set `SPARK_ERGO_API_HOST` on the head to its approved private interface address. This is separate from the collective network. Do not publish the API on all interfaces.
+   ```bash
+   SPARK_ERGO_DRY_RUN=1 ./scripts/launch-hermes-tp4.sh 0
+   ```
+5. **Launch workers (ranks 3, 2, 1) first, then head (rank 0)**:
    ```bash
    ./scripts/launch-hermes-tp4.sh 3   # on rank-3 node
    ./scripts/launch-hermes-tp4.sh 2   # on rank-2 node
    ./scripts/launch-hermes-tp4.sh 1   # on rank-1 node
    ./scripts/launch-hermes-tp4.sh 0   # on rank-0 head node
    ```
+
+6. **Verify before handing off.** Container presence is not readiness. Use the runtime KV slot count for capacity planning, not the budget calculator’s theoretical context equivalents. Wait for `/health` and `/v1/models` to return HTTP 200, confirm both IDs, one GPU worker per rank, and a successful chat through the compatibility name. For a tool canary, check the JSON arguments with `tool_choice: "auto"`; allow room for reasoning and inspect the finish reason. A short budget can truncate a correct call. Prefix reuse requires identical leading tokens; it does not accelerate a cold prefix.
+7. **Stop or roll back** under the same lock: wait for running and queued requests to reach zero again. Stop the owned head first, then its three workers. Remove only the verified stopped containers; the launcher will not evict a container with a matching name. Confirm all ranks and listeners are gone before restoring a previous pinned recipe. The private fleet controller, host inventory and its service routing are not part of this release.
 
 ---
 

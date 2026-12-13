@@ -155,7 +155,7 @@ def build_vllm_serve_args(
         )
     if rank == 0:
         port = str(prof.get("port", 8000))
-        args.extend(["--host", "0.0.0.0", "--port", port])
+        args.extend(["--host", prof.get("api_host", "0.0.0.0"), "--port", port])
     else:
         args.append("--headless")
     stream = prof.get("expert_streaming", {})
@@ -326,6 +326,8 @@ def render_rank_command(
         ]
     if not prof.get("pin_container_cpus", True):
         docker_run_args = [arg for arg in docker_run_args if not arg.startswith("--cpuset-cpus=")]
+    if "docker_pull" in prof:
+        docker_run_args.append(f"--pull={prof['docker_pull']}")
     docker_cmd: list[str] = [
         "docker",
         "run",
@@ -333,7 +335,7 @@ def render_rank_command(
         "--name",
         f"spark-ergo-r{rank}",
         "--restart",
-        "unless-stopped",
+        prof.get("docker_restart", "unless-stopped"),
         *docker_run_args,
         "-v",
         f"{hf_cache_host_dir}:/root/.cache/huggingface:rw",
