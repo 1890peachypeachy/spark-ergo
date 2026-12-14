@@ -40,6 +40,8 @@ Built on top of upstream's `tp4-ring-exl3-250` profile, [`tp4-hermes-exl3-250`](
    ./scripts/launch-hermes-tp4.sh 0   # on rank-0 head node
    ```
 
+> **Next-up optimization roadmap:** See [`docs/HERMES-ROADMAP.md`](docs/HERMES-ROADMAP.md) for the prioritized Hermes test plan (Hybrid KV `711K` slots, cross-session DSpark prefix cache, M23–M26 rollout, and why `KVarN` / `dgpp v0.4.2` / `LMCache` are deferred).
+
 ---
 
 ## Upstream `spark-ergo` Documentation
